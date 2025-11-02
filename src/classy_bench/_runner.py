@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+import os
 from typing import TYPE_CHECKING, Any, Dict, List, Union
 
 import boto3.session
@@ -49,6 +50,7 @@ from classy_bench._instance_info import (
 from classy_bench._results import get_metrics_results
 from classy_bench.logging_utils import logger
 from classy_bench.utils import get_arguments
+from classy_bench.utils.validation import validate_dataset
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -184,17 +186,47 @@ class AWSBenchmarkRunner:
         pipeline_name = pipeline_name.replace("_", "-")
         return f"{self.experiment_name_sagemaker}-{self.trial_name}-{pipeline_name}-Pipeline"
 
-    def run_trial(self, s3_input_data_uri: Union[S3PathStr, None] = None) -> None:
+    def run_trial(self, s3_input_data_uri: Union[S3PathStr, None] = None, validate_dataset_format: bool = True) -> None:
         """Run a trial based on the given configuration file.
 
         Args:
             s3_input_data_uri: The S3 URI of the input data. If not provided, the input data URI
             from the config file will be used.
+            validate_dataset_format: Whether to validate dataset format before running pipelines.
+            Can be disabled by setting to False or by setting environment variable
+            CLASSY_BENCH_DISABLE_DATASET_VALIDATION=1 (default: True).
         """
         logger.info("Creating a trial with name: %s", self.trial_name_sagemaker)
         logger.info("These are the jobs that will be run in this trial:")
         for task_details in self.benchmark_config.get_all_tasks_instances_details():
             logger.info("  - %s", task_details.model_dump_json(by_alias=True))
+
+        disable_validation_env = os.getenv("CLASSY_BENCH_DISABLE_DATASET_VALIDATION")
+        should_validate = validate_dataset_format and disable_validation_env != "1"
+
+        if should_validate:
+            input_data_location = s3_input_data_uri
+            if not input_data_location:
+                for pipeline in self.benchmark_config.pipeline_list:
+                    if pipeline.s3_input_data_uri:
+                        input_data_location = pipeline.s3_input_data_uri
+                        break
+
+            if input_data_location:
+                logger.info("Validating dataset format at: %s", input_data_location)
+                try:
+                    validate_dataset(input_data_location)
+                    logger.info("Dataset validation passed successfully")
+                except Exception as e:
+                    logger.error("Dataset validation failed: %s", str(e))
+                    raise
+            else:
+                logger.warning(
+                    "Dataset validation skipped: no input data location provided. "
+                    "Validation will be performed during pipeline execution."
+                )
+        else:
+            logger.info("Dataset validation disabled")
 
         job_name = f"{self.trial_name_sagemaker}-{datetime.datetime.now(tz=datetime.timezone.utc)}"
         self._start_all_pipelines(job_name=job_name, s3_input_data_uri=s3_input_data_uri)

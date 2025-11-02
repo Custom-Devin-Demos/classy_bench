@@ -87,7 +87,7 @@ def get_training_statistics(
 
 
 def aggregate_instance_info(
-    instance_stats_list: List[Union[ProcessingTaskInstanceStats, TrainingTaskInstanceStats]]
+    instance_stats_list: List[Union[ProcessingTaskInstanceStats, TrainingTaskInstanceStats]],
 ) -> Dict[str, Any]:
     return {
         "total_time_sec": sum([instance.total_time_sec for instance in instance_stats_list if instance.total_time_sec]),

@@ -36,6 +36,9 @@ dependencies = [
   "datasets==2.21.0",
 ]
 
+[project.scripts]
+classy-bench = "classy_bench.cli:main"
+
 [project.urls]
 Documentation = "https://github.com/thomsonreuters/classy-bench#readme"
 Issues = "https://github.com/thomsonreuters/classy-bench/issues"
