@@ -51,6 +51,29 @@ PyPI link coming soon!
   We recommend that you start by using the [default_config.json](https://github.com/thomsonreuters/classy_bench/blob/main/src/classy_bench/default_config.json) and adjust it as needed.
 - Run the benchmark as shown in the [`notebooks/example.ipynb`](https://github.com/thomsonreuters/classy_bench/blob/main/notebooks/example.ipynb) notebook.
 
+#### Dataset Validation
+
+By default, classy_bench validates your dataset format before running any pipelines. This catches CSV format errors early and saves time and compute costs. The validation checks:
+- All required files exist (`train.csv`, `dev.csv`, `test.csv`)
+- Each file has the required columns (`id`, `text`, `labels`)
+- The `labels` column can be parsed correctly (e.g., `"[LabelA, OtherLabel, LabelB]"`)
+- Each file has at least one data row
+
+You can also validate your dataset manually using the CLI:
+
+```bash
+classy-bench validate-dataset --data /path/to/dataset
+# Or for S3:
+classy-bench validate-dataset --data s3://bucket/path/to/dataset
+
+# For strict validation (scan all rows instead of sampling):
+classy-bench validate-dataset --data /path/to/dataset --strict
+```
+
+To disable validation, you can either:
+- Set `validate_dataset_format=False` when calling `run_trial()`
+- Set the environment variable `CLASSY_BENCH_DISABLE_DATASET_VALIDATION=1`
+
 ### Add your own pipelines to the benchmark
 
 #### Requirements
